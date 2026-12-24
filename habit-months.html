@@ -16,10 +16,17 @@
     --cell-bg: rgba(19, 23, 34, .07);
     --cell-hover: rgba(19, 23, 34, .16);
     --future-bg: rgba(19, 23, 34, .035);
+    --tip-bg: #131722;
+    --tip-fg: #ffffff;
     --num: "Bahnschrift", "DIN Alternate", "Segoe UI", "PingFang SC", sans-serif;
     --accent: #448361;
     --accent-soft: rgba(68, 131, 97, .14);
     --accent-ink: #ffffff;
+    --cell: 20px;
+    --gap: 4px;
+    --cell-font: 11px;
+    --ring-gap: 2px;
+    --ring: 2px;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -31,6 +38,8 @@
       --cell-bg: rgba(255, 255, 255, .08);
       --cell-hover: rgba(255, 255, 255, .18);
       --future-bg: rgba(255, 255, 255, .035);
+      --tip-bg: #e9eef7;
+      --tip-fg: #131722;
     }
   }
   :root[data-theme="dark"] {
@@ -42,6 +51,8 @@
     --cell-bg: rgba(255, 255, 255, .08);
     --cell-hover: rgba(255, 255, 255, .18);
     --future-bg: rgba(255, 255, 255, .035);
+    --tip-bg: #e9eef7;
+    --tip-fg: #131722;
   }
   :root[data-bg="transparent"] { --bg: transparent; --border: transparent; --shadow: none; }
 
@@ -87,35 +98,117 @@
   .stat.hl b { color: var(--accent); }
 
   /* 热力图 */
-  .heat { display: flex; gap: 8px; align-items: flex-start; }
-  .wd { display: grid; grid-template-rows: repeat(7, var(--cell)); gap: var(--gap); width: 13px; flex: none; }
+  .heat { display: flex; gap: 4px; align-items: flex-start; }
+  .wd { display: grid; grid-template-rows: repeat(7, var(--cell)); gap: var(--gap); width: 14px; flex: none; margin-top: 44px; }
   .wd span { font-size: 10px; color: var(--muted); line-height: var(--cell); text-align: left; }
-  .grid-outer { flex: 1; min-width: 0; }
-  .mlabels { position: relative; height: 18px; }
-  .mlabels span { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .grid-outer { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cell-hover) transparent; }
+  .grid-outer::-webkit-scrollbar { height: 6px; }
+  .grid-outer::-webkit-scrollbar-thumb { background: var(--cell-hover); border-radius: 3px; }
+  .grid-outer::-webkit-scrollbar-track { background: transparent; }
+  .grid-inner { padding: 0 7px 2px; }
+  .labels { position: relative; height: 44px; }
+  .mlabels { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
+  .mlabels span { position: absolute; bottom: 0; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .mlabels span.cur { color: var(--text); font-weight: 700; }
+
+  /* “今天”指示标 */
+  .today-badge {
+    position: absolute; top: 0; left: 0; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: none; z-index: 4;
+  }
+  .today-badge span {
+    font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .5px;
+    padding: 4px 7px 3px; border-radius: 7px;
+    background: var(--accent); color: var(--accent-ink);
+    white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .16);
+  }
+  .today-badge i {
+    width: 0; height: 0; margin-top: 1px;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 5px solid var(--accent);
+  }
+
   .cells {
+    position: relative;
     display: grid;
     grid-template-rows: repeat(7, var(--cell));
     grid-auto-flow: column;
     grid-auto-columns: var(--cell);
     gap: var(--gap);
   }
+  .today-band {
+    position: absolute; top: 0; left: 0; z-index: 0;
+    width: var(--cell);
+    height: calc(var(--cell) * 7 + var(--gap) * 6);
+    border-radius: calc(var(--cell) * .24);
+    background: var(--accent-soft);
+    pointer-events: none;
+  }
   .cell {
+    position: relative; z-index: 1;
     appearance: none; border: 0; padding: 0;
+    display: flex; align-items: center; justify-content: center;
     background: var(--cell-bg);
+    color: var(--muted);
+    font-family: var(--num); font-size: var(--cell-font); font-weight: 600; line-height: 1;
+    font-variant-numeric: tabular-nums;
     border-radius: calc(var(--cell) * .24);
     cursor: pointer;
-    transition: background .12s, transform .08s, filter .12s;
+    transition: background .12s, transform .08s, filter .12s, color .12s;
   }
-  .cell:hover:not(.future) { background: var(--cell-hover); }
-  .cell.done { background: var(--accent); }
+  .cells.no-num .cell { color: transparent; }
+  .cell:hover:not(.future) { background: var(--cell-hover); transform: scale(1.12); z-index: 3; }
+  .cell.done { background: var(--accent); color: var(--accent-ink); }
   .cell.done:hover { background: var(--accent); filter: brightness(1.1); }
-  .cell.today { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--accent); }
-  .cell.future { background: var(--future-bg); cursor: default; opacity: .6; }
-  .cell:focus-visible { box-shadow: 0 0 0 2px var(--accent); outline: none; }
+  .cell.future { background: var(--future-bg); cursor: default; opacity: .55; }
+  .cell.today {
+    z-index: 2;
+    color: var(--accent);
+    font-weight: 800;
+    box-shadow: 0 0 0 var(--ring-gap) var(--bg), 0 0 0 calc(var(--ring-gap) + var(--ring)) var(--accent);
+  }
+  .cell.today.done { color: var(--accent-ink); }
+  .cell.today:not(.done) { animation: todayPulse 2.6s ease-in-out infinite; }
+  @keyframes todayPulse {
+    0%, 100% {
+      box-shadow: 0 0 0 var(--ring-gap) var(--bg),
+                  0 0 0 calc(var(--ring-gap) + var(--ring)) var(--accent),
+                  0 0 0 calc(var(--ring-gap) + var(--ring)) var(--accent-soft);
+    }
+    50% {
+      box-shadow: 0 0 0 var(--ring-gap) var(--bg),
+                  0 0 0 calc(var(--ring-gap) + var(--ring)) var(--accent),
+                  0 0 0 calc(var(--ring-gap) + var(--ring) + 3px) var(--accent-soft);
+    }
+  }
+  .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* 图例 */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0 25px; font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--cell-bg); display: inline-block; flex: none; }
+  .legend i.done { background: var(--accent); }
+  .legend i.today { background: var(--accent-soft); box-shadow: 0 0 0 1.5px var(--accent); }
+  .legend i.future { background: var(--future-bg); box-shadow: inset 0 0 0 1px var(--border); }
+
+  /* 悬浮提示 */
+  .tip {
+    position: fixed; left: 0; top: 0; z-index: 99;
+    pointer-events: none;
+    background: var(--tip-bg); color: var(--tip-fg);
+    border-radius: 9px; padding: 7px 10px 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
+    white-space: nowrap;
+    opacity: 0; transform: translateY(3px);
+    transition: opacity .12s, transform .12s;
+  }
+  .tip.show { opacity: 1; transform: translateY(0); }
+  .tip b { display: block; font-size: 12px; font-weight: 700; letter-spacing: .2px; }
+  .tip small { display: block; font-size: 11px; opacity: .72; margin-top: 2px; }
 
   /* 底部 */
-  .foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
   .check {
     appearance: none; border: 0; font-family: inherit; font-size: 13px; font-weight: 700;
     padding: 9px 16px; border-radius: 10px; cursor: pointer;
@@ -132,11 +225,16 @@
   }
   .link:hover { color: var(--text); }
 
+  @media (prefers-reduced-motion: reduce) {
+    .cell.today:not(.done) { animation: none; }
+    .cell { transition: none; }
+  }
   @media (max-width: 560px) {
     .card { padding: 14px 14px 12px; border-radius: 14px; }
     .stats { grid-template-columns: repeat(2, 1fr); }
     .hint { display: none; }
     .tab { padding: 5px 8px; }
+    .legend { margin-left: 25px; }
   }
 </style>
 </head>
@@ -161,20 +259,34 @@
     <div class="heat" id="heat">
       <div class="wd" id="wd"></div>
       <div class="grid-outer" id="gridOuter">
-        <div class="mlabels" id="mlabels"></div>
-        <div class="cells" id="cells"></div>
+        <div class="grid-inner" id="gridInner">
+          <div class="labels" id="labels">
+            <div class="today-badge" id="todayBadge"><span>今天</span><i></i></div>
+            <div class="mlabels" id="mlabels"></div>
+          </div>
+          <div class="cells" id="cells"></div>
+        </div>
       </div>
+    </div>
+
+    <div class="legend" id="legend">
+      <span><i class="done"></i>已打卡</span>
+      <span><i class="today"></i>今天</span>
+      <span><i></i>未打卡</span>
+      <span><i class="future"></i>未来</span>
     </div>
 
     <footer class="foot">
       <button type="button" class="check" id="checkBtn"><span id="checkTxt">今天打卡</span></button>
-      <span class="hint" id="hint">点击格子可补卡或取消</span>
+      <span class="hint" id="hint">悬停看日期 · 点击补卡或取消</span>
       <span class="spacer"></span>
       <button type="button" class="link" id="expBtn">导出</button>
       <button type="button" class="link" id="impBtn">导入</button>
       <input type="file" id="impFile" accept=".json,application/json" hidden />
     </footer>
   </div>
+
+  <div class="tip" id="tip" role="tooltip"><b></b><small></small></div>
 
 <script>
 (function () {
@@ -233,6 +345,7 @@
   function parseYmd(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function todayD() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
   function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+  var WD_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   var dates = new Set();
   (function loadDates() {
@@ -258,17 +371,23 @@
 
   var heatEl = document.getElementById('heat');
   var gridOuter = document.getElementById('gridOuter');
+  var gridInner = document.getElementById('gridInner');
   var cellsEl = document.getElementById('cells');
   var mlabelsEl = document.getElementById('mlabels');
+  var badgeEl = document.getElementById('todayBadge');
   var wdEl = document.getElementById('wd');
   var tabsEl = document.getElementById('tabs');
   var checkBtn = document.getElementById('checkBtn');
   var checkTxt = document.getElementById('checkTxt');
   var hintEl = document.getElementById('hint');
+  var tipEl = document.getElementById('tip');
+  var tipB = tipEl.children[0];
+  var tipS = tipEl.children[1];
   var stStreak = document.getElementById('stStreak');
   var stBest = document.getElementById('stBest');
   var stTotal = document.getElementById('stTotal');
   var stRate = document.getElementById('stRate');
+  var bandEl = null;
 
   document.getElementById('title').textContent = TITLE;
   document.title = TITLE + ' · 多月热力图';
@@ -299,7 +418,8 @@
     var end = addDays(t, 6 - tDow);
     var weeks = 0;
     for (var c = start; c <= end; c = addDays(c, 7)) weeks++;
-    return { start: start, weeks: weeks, firstOfMonth: firstOfMonth };
+    var todayCol = Math.round((t - start) / (7 * 86400000));
+    return { start: start, weeks: weeks, firstOfMonth: firstOfMonth, todayCol: todayCol };
   }
 
   function buildCells() {
@@ -309,6 +429,10 @@
     mlabelsEl.innerHTML = '';
     var todayStr = ymd(todayD());
 
+    bandEl = document.createElement('div');
+    bandEl.className = 'today-band';
+    cellsEl.appendChild(bandEl);
+
     for (var w = 0; w < r.weeks; w++) {
       for (var row = 0; row < 7; row++) {
         var d = addDays(r.start, w * 7 + row);
@@ -317,6 +441,7 @@
         b.type = 'button';
         b.className = 'cell';
         b.dataset.date = ds;
+        b.textContent = d.getDate();
         if (ds > todayStr) b.classList.add('future');
         if (ds === todayStr) b.classList.add('today');
         b.setAttribute('aria-label', ds);
@@ -333,12 +458,14 @@
       var sp = document.createElement('span');
       sp.textContent = (m.getMonth() + 1) + ' 月';
       sp.dataset.col = col;
+      if (m.getFullYear() === t.getFullYear() && m.getMonth() === t.getMonth()) sp.className = 'cur';
       mlabelsEl.appendChild(sp);
       m = new Date(m.getFullYear(), m.getMonth() + 1, 1);
     }
   }
 
   var cellSize = 12, gap = 3;
+  var PADX = 7;
 
   function layout() {
     if (!currentRange) return;
@@ -346,16 +473,35 @@
     if (outerW <= 0) return;
     var weeks = currentRange.weeks;
     gap = weeks > 30 ? 2 : (weeks > 18 ? 3 : 5);
-    cellSize = Math.floor((outerW - (weeks - 1) * gap) / weeks);
+    cellSize = Math.floor((outerW - PADX * 2 - (weeks - 1) * gap) / weeks);
     if (cellSize > 34) cellSize = 34;
-    if (cellSize < 7) cellSize = 7;
+    if (cellSize < 9) cellSize = 9;
+
+    var gridW = weeks * cellSize + (weeks - 1) * gap;
+    gridInner.style.width = (gridW + PADX * 2) + 'px';
+
     heatEl.style.setProperty('--cell', cellSize + 'px');
     heatEl.style.setProperty('--gap', gap + 'px');
+    heatEl.style.setProperty('--cell-font', Math.max(9, Math.min(13, Math.round(cellSize * 0.4))) + 'px');
+    heatEl.style.setProperty('--ring-gap', (gap >= 4 ? 2 : 1) + 'px');
+    heatEl.style.setProperty('--ring', (gap >= 4 ? 2 : 1) + 'px');
+    cellsEl.classList.toggle('no-num', cellSize < 19);
+
     var spans = mlabelsEl.children;
     for (var i = 0; i < spans.length; i++) {
       var col = parseInt(spans[i].dataset.col, 10) || 0;
-      spans[i].style.left = (col * (cellSize + gap)) + 'px';
+      spans[i].style.left = (col * (cellSize + gap) - 1) + 'px';
     }
+
+    var tc = currentRange.todayCol;
+    if (bandEl) bandEl.style.left = (tc * (cellSize + gap)) + 'px';
+    var bw = badgeEl.offsetWidth || 34;
+    var center = tc * (cellSize + gap) + cellSize / 2;
+    center = Math.max(bw / 2, Math.min(gridW - bw / 2, center));
+    badgeEl.style.left = center + 'px';
+
+    // 12 个月在窄屏放不下时横向滚动，默认停在最右侧（今天所在列）
+    if (gridOuter.scrollWidth > gridOuter.clientWidth) gridOuter.scrollLeft = gridOuter.scrollWidth;
   }
 
   /* ---------------- 统计 ---------------- */
@@ -379,20 +525,60 @@
     return { total: dates.size, cur: cur, best: best, rate: Math.round(cnt / 30 * 100) };
   }
 
+  /* ---------------- 悬浮提示 ---------------- */
+  var tipCell = null;
+  var tipTimer = null;
+
+  function showTip(cell) {
+    var ds = cell.dataset.date;
+    var d = parseYmd(ds);
+    var t = todayD();
+    var todayStr = ymd(t);
+    var done = dates.has(ds);
+    var future = ds > todayStr;
+    var dateTxt = (d.getFullYear() !== t.getFullYear() ? d.getFullYear() + '年' : '') +
+      (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WD_NAMES[d.getDay()];
+    if (ds === todayStr) dateTxt += ' · 今天';
+    tipB.textContent = dateTxt;
+    tipS.textContent = future ? '还没到这一天' : (done ? '已打卡 · 点击取消' : '未打卡 · 点击打卡');
+    tipEl.classList.add('show');
+    var r = cell.getBoundingClientRect();
+    var tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    var left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(6, Math.min(window.innerWidth - tw - 6, left));
+    var top = r.top - th - 8;
+    if (top < 4) top = r.bottom + 8;
+    tipEl.style.left = left + 'px';
+    tipEl.style.top = top + 'px';
+  }
+  function hideTip() {
+    tipEl.classList.remove('show');
+    tipCell = null;
+    clearTimeout(tipTimer);
+  }
+  function flashTip(cell, ms) {
+    showTip(cell);
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(hideTip, ms);
+  }
+
   /* ---------------- 渲染 ---------------- */
   function paint() {
     var todayStr = ymd(todayD());
     var cells = cellsEl.children;
     for (var i = 0; i < cells.length; i++) {
       var b = cells[i];
+      if (!b.dataset || !b.dataset.date) continue;
       var ds = b.dataset.date;
       var done = dates.has(ds);
       var future = ds > todayStr;
       b.classList.toggle('done', done);
       b.classList.toggle('today', ds === todayStr);
       b.classList.toggle('future', future);
-      b.title = ds + (ds === todayStr ? '（今天）' : '') + ' · ' +
-        (done ? '已打卡，点击取消' : (future ? '未到日期' : '未打卡，点击补卡'));
+      var d = parseYmd(ds);
+      b.setAttribute('aria-label', (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WD_NAMES[d.getDay()] +
+        (ds === todayStr ? '（今天）' : '') + ' ' +
+        (done ? '已打卡' : (future ? '未到日期' : '未打卡')));
     }
     var st = computeStats();
     stStreak.textContent = st.cur;
@@ -403,6 +589,8 @@
     var doneToday = dates.has(todayStr);
     checkBtn.classList.toggle('done', doneToday);
     checkTxt.textContent = doneToday ? '今日已打卡' : '今天打卡';
+
+    if (tipCell && tipCell.isConnected && tipEl.classList.contains('show')) showTip(tipCell);
   }
 
   function syncTabs() {
@@ -424,7 +612,25 @@
     var b = e.target.closest ? e.target.closest('.cell') : null;
     if (!b || b.classList.contains('future')) return;
     toggleDate(b.dataset.date);
+    tipCell = b;
+    flashTip(b, 1800);
   });
+
+  cellsEl.addEventListener('mouseover', function (e) {
+    var b = e.target.closest ? e.target.closest('.cell') : null;
+    if (!b) return;
+    clearTimeout(tipTimer);
+    tipCell = b;
+    showTip(b);
+  });
+  cellsEl.addEventListener('mouseout', function (e) {
+    var b = e.target.closest ? e.target.closest('.cell') : null;
+    if (!b) return;
+    if (e.relatedTarget && b.contains(e.relatedTarget)) return;
+    hideTip();
+  });
+  cellsEl.addEventListener('mouseleave', hideTip);
+  gridOuter.addEventListener('scroll', hideTip);
 
   checkBtn.addEventListener('click', function () { toggleDate(ymd(todayD())); });
 
@@ -433,6 +639,7 @@
     if (!b) return;
     var r = parseInt(b.dataset.range, 10);
     if ([3, 6, 12].indexOf(r) < 0 || r === state.range) return;
+    hideTip();
     state.range = r;
     try { localStorage.setItem(UI_KEY, JSON.stringify({ range: r })); } catch (err) {}
     syncTabs();
@@ -442,13 +649,14 @@
   });
 
   /* ---------------- 导出 / 导入 ---------------- */
+  var HINT_DEFAULT = '悬停看日期 · 点击补卡或取消';
   var hintTimer = null;
   function flashHint(msg) {
     hintEl.textContent = msg;
     hintEl.style.color = 'var(--accent)';
     clearTimeout(hintTimer);
     hintTimer = setTimeout(function () {
-      hintEl.textContent = '点击格子可补卡或取消';
+      hintEl.textContent = HINT_DEFAULT;
       hintEl.style.color = '';
     }, 2600);
   }
@@ -497,6 +705,7 @@
 
   var rt = null;
   window.addEventListener('resize', function () {
+    hideTip();
     clearTimeout(rt);
     rt = setTimeout(layout, 120);
   });
