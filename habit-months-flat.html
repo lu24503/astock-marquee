@@ -9,19 +9,20 @@
   :root {
     color-scheme: light dark;
     --text: #131722;
-    --muted: #787b86;
-    --empty: rgba(19, 23, 34, .07);
+    --muted: #7c8494;
+    --empty: rgba(19, 23, 34, .065);
     --empty-hover: color-mix(in srgb, var(--empty), var(--text) 16%);
+    --sep: color-mix(in srgb, var(--text) 10%, transparent);
     --tip-bg: #131722;
     --tip-fg: #ffffff;
     --num: "Bahnschrift", "DIN Alternate", "Segoe UI", "PingFang SC", sans-serif;
     --accent: #448361;
-    --accent-soft: rgba(68, 131, 97, .14);
+    --accent-soft: rgba(68, 131, 97, .13);
     --accent-ink: #ffffff;
     --cell: 20px;
     --gap: 4px;
     --cell-font: 11px;
-    --r: 3px;
+    --r: 4px;
     --ring: 2px;
     --ring-off: 1px;
   }
@@ -29,7 +30,7 @@
     :root:not([data-theme="light"]) {
       --text: #e9eef7;
       --muted: #8b96a8;
-      --empty: rgba(255, 255, 255, .09);
+      --empty: rgba(255, 255, 255, .085);
       --tip-bg: #e9eef7;
       --tip-fg: #131722;
     }
@@ -37,7 +38,7 @@
   :root[data-theme="dark"] {
     --text: #e9eef7;
     --muted: #8b96a8;
-    --empty: rgba(255, 255, 255, .09);
+    --empty: rgba(255, 255, 255, .085);
     --tip-bg: #e9eef7;
     --tip-fg: #131722;
   }
@@ -51,15 +52,18 @@
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
   }
-  .wrap { width: 100%; padding: 4px 2px 2px; }
+  .wrap { width: 100%; padding: 4px 2px 2px; margin: auto 0; }
 
-  /* 头部 */
-  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  .title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-  .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); flex: none; }
+  /* 第一行：标题 + 月份范围切换 + 图例 */
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+  .dot { width: 8px; height: 8px; border-radius: 2.5px; background: var(--accent); flex: none; }
   .title { font-size: 15px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tabs { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+  .tabs { display: inline-flex; align-items: center; gap: 0; flex: none; margin-left: 4px; }
   .tab {
     appearance: none; border: 0; background: transparent; color: var(--muted);
     font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1;
@@ -68,26 +72,56 @@
   }
   .tab:hover { color: var(--text); }
   .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .head .spacer { flex: 1 1 auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--empty); display: inline-block; flex: none; }
+  .legend i.done { background: var(--accent); }
+  .legend i.today { background: var(--accent-soft); outline: 1.5px solid var(--accent); outline-offset: 0; }
+  .legend i.future { background: var(--empty); opacity: .4; }
 
-  /* 统计（纯文字，无底框） */
-  .stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 12px; }
-  .stat { display: flex; align-items: baseline; gap: 5px; }
-  .stat b { font-family: var(--num); font-size: 19px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+  /* 第二行：统计 + 操作 */
+  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 10px; }
+  .stats { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 0; flex: 1 1 0; min-width: 0; }
+  .stat { display: inline-flex; align-items: baseline; gap: 5px; }
+  .stat + .stat { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--sep); }
+  .stat b { font-family: var(--num); font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
   .stat span { font-size: 11px; color: var(--muted); white-space: nowrap; }
   .stat.hl b { color: var(--accent); }
+  .actions { display: flex; align-items: center; gap: 2px 6px; margin-left: auto; flex: none; }
+  .check {
+    appearance: none; border: 0; font-family: inherit; font-size: 12px; font-weight: 700;
+    padding: 7px 12px; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink);
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    transition: filter .15s, transform .1s, background .2s, color .2s;
+  }
+  .check:hover { filter: brightness(1.07); }
+  .check:active { transform: scale(.97); }
+  .check.done { background: var(--accent-soft); color: var(--accent); }
+  .link {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 11.5px; cursor: pointer; padding: 4px 4px; border-radius: 5px; flex: none;
+    transition: color .15s, background .15s;
+  }
+  .link:hover { color: var(--text); background: var(--empty); }
+
+  /* 提示（无记录时显示 / 导出导入反馈） */
+  .hint { font-size: 11px; color: var(--muted); margin: -3px 0 9px; letter-spacing: .1px; }
+  .hint[hidden] { display: none; }
 
   /* 热力图 */
   .heat { display: flex; gap: 4px; align-items: flex-start; }
-  .wd { display: grid; grid-template-rows: repeat(7, var(--cell)); gap: var(--gap); width: 14px; flex: none; margin-top: 44px; }
+  .wd { display: grid; grid-template-rows: repeat(7, var(--cell)); gap: var(--gap); width: 14px; flex: none; margin-top: 40px; }
   .wd span { font-size: 10px; color: var(--muted); line-height: var(--cell); text-align: left; }
   .grid-outer { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--empty-hover) transparent; }
   .grid-outer::-webkit-scrollbar { height: 6px; }
   .grid-outer::-webkit-scrollbar-thumb { background: var(--empty-hover); border-radius: 3px; }
   .grid-outer::-webkit-scrollbar-track { background: transparent; }
   .grid-inner { padding: 0 7px 2px; }
-  .labels { position: relative; height: 44px; }
-  .mlabels { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
-  .mlabels span { position: absolute; bottom: 0; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .labels { position: relative; height: 40px; }
+  .mlabels { position: absolute; left: 0; right: 0; bottom: 0; height: 15px; }
+  .mlabels span { position: absolute; bottom: 0; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; letter-spacing: .2px; }
   .mlabels span.cur { color: var(--text); font-weight: 700; }
 
   /* “今天”指示标 */
@@ -98,7 +132,7 @@
   }
   .today-badge span {
     font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .5px;
-    padding: 4px 6px 3px; border-radius: var(--r);
+    padding: 4px 6px 3px; border-radius: 5px;
     background: var(--accent); color: var(--accent-ink); white-space: nowrap;
   }
   .today-badge i {
@@ -136,10 +170,11 @@
     transition: background .12s, transform .08s, filter .12s, color .12s;
   }
   .cells.no-num .cell { color: transparent; }
-  .cell:hover:not(.future) { background: var(--empty-hover); transform: scale(1.1); z-index: 3; }
-  .cell.done { background: var(--accent); color: var(--accent-ink); }
-  .cell.done:hover { background: var(--accent); filter: brightness(1.08); }
-  .cell.future { background: var(--empty); cursor: default; opacity: .4; }
+  .cell:hover:not(.future) { background: var(--empty-hover); transform: scale(1.08); z-index: 3; }
+  .cell:active:not(.future) { transform: scale(.95); }
+  .cell.done { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .cell.done:hover { background: var(--accent); filter: brightness(1.07); }
+  .cell.future { background: var(--empty); cursor: default; opacity: .38; }
   .cell.today {
     z-index: 2;
     background: var(--accent-soft);
@@ -155,20 +190,12 @@
   }
   .cell:focus-visible { outline: var(--ring) solid var(--accent); outline-offset: 2px; }
 
-  /* 图例 */
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0 25px; font-size: 11px; color: var(--muted); }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .legend i { width: 9px; height: 9px; border-radius: 2px; background: var(--empty); display: inline-block; flex: none; }
-  .legend i.done { background: var(--accent); }
-  .legend i.today { background: var(--accent-soft); outline: 1.5px solid var(--accent); outline-offset: 0; }
-  .legend i.future { background: var(--empty); opacity: .4; }
-
   /* 悬浮提示 */
   .tip {
     position: fixed; left: 0; top: 0; z-index: 99;
     pointer-events: none;
     background: var(--tip-bg); color: var(--tip-fg);
-    border-radius: 4px; padding: 6px 9px 5px;
+    border-radius: 5px; padding: 6px 9px 5px;
     white-space: nowrap;
     opacity: 0; transform: translateY(3px);
     transition: opacity .12s, transform .12s;
@@ -177,48 +204,55 @@
   .tip b { display: block; font-size: 12px; font-weight: 700; letter-spacing: .2px; }
   .tip small { display: block; font-size: 11px; opacity: .72; margin-top: 2px; }
 
-  /* 底部 */
-  .foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-  .check {
-    appearance: none; border: 0; font-family: inherit; font-size: 12px; font-weight: 700;
-    padding: 8px 14px; border-radius: 6px; cursor: pointer;
-    background: var(--accent); color: var(--accent-ink);
-    display: inline-flex; align-items: center; gap: 6px; transition: .15s; flex: none;
-  }
-  .check:hover { filter: brightness(1.08); }
-  .check.done { background: var(--accent-soft); color: var(--accent); }
-  .hint { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .spacer { flex: 1; }
-  .link {
-    appearance: none; border: 0; background: transparent; color: var(--muted);
-    font-family: inherit; font-size: 11px; cursor: pointer; padding: 4px 2px; flex: none;
-  }
-  .link:hover { color: var(--text); }
+  /* 高度很小（嵌入高度不足）时的紧凑模式 */
+  .wrap.compact .legend { display: none; }
+  .wrap.compact .head { margin-bottom: 6px; }
+  .wrap.compact .bar { margin-bottom: 6px; }
+  .wrap.compact .hint { margin: -1px 0 6px; }
+  .wrap.compact .labels { height: 36px; }
+  .wrap.compact .wd { margin-top: 36px; }
 
-  @media (max-width: 560px) {
-    .hint { display: none; }
-    .stats { gap: 4px 14px; }
+  @media (max-width: 480px) {
+    .stat + .stat { margin-left: 8px; padding-left: 8px; }
+    .stat b { font-size: 15px; }
     .tab { padding: 6px 6px 7px; }
   }
 </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="wrap" id="wrap">
     <header class="head">
-      <div class="title-wrap"><span class="dot"></span><h1 class="title" id="title">每日习惯</h1></div>
+      <div class="brand"><span class="dot"></span><h1 class="title" id="title">每日习惯</h1></div>
       <div class="tabs" id="tabs" role="tablist">
         <button type="button" class="tab" data-range="3">3 个月</button>
         <button type="button" class="tab" data-range="6">6 个月</button>
         <button type="button" class="tab" data-range="12">12 个月</button>
       </div>
+      <span class="spacer"></span>
+      <div class="legend" id="legend">
+        <span><i class="done"></i>已打卡</span>
+        <span><i class="today"></i>今天</span>
+        <span><i></i>未打卡</span>
+        <span><i class="future"></i>未来</span>
+      </div>
     </header>
 
-    <div class="stats">
-      <div class="stat hl"><b id="stStreak">0</b><span>连续天数</span></div>
-      <div class="stat"><b id="stBest">0</b><span>最长连续</span></div>
-      <div class="stat"><b id="stTotal">0</b><span>累计打卡</span></div>
-      <div class="stat"><b id="stRate">0%</b><span>近 30 天</span></div>
+    <div class="bar">
+      <div class="stats">
+        <div class="stat hl"><b id="stStreak">0</b><span>连续天数</span></div>
+        <div class="stat"><b id="stBest">0</b><span>最长连续</span></div>
+        <div class="stat"><b id="stTotal">0</b><span>累计打卡</span></div>
+        <div class="stat"><b id="stRate">0%</b><span>近 30 天</span></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="check" id="checkBtn"><span id="checkTxt">今天打卡</span></button>
+        <button type="button" class="link" id="expBtn">导出</button>
+        <button type="button" class="link" id="impBtn">导入</button>
+        <input type="file" id="impFile" accept=".json,application/json" hidden />
+      </div>
     </div>
+
+    <div class="hint" id="hint" hidden></div>
 
     <div class="heat" id="heat">
       <div class="wd" id="wd"></div>
@@ -232,22 +266,6 @@
         </div>
       </div>
     </div>
-
-    <div class="legend" id="legend">
-      <span><i class="done"></i>已打卡</span>
-      <span><i class="today"></i>今天</span>
-      <span><i></i>未打卡</span>
-      <span><i class="future"></i>未来</span>
-    </div>
-
-    <footer class="foot">
-      <button type="button" class="check" id="checkBtn"><span id="checkTxt">今天打卡</span></button>
-      <span class="hint" id="hint">悬停看日期 · 点击补卡或取消</span>
-      <span class="spacer"></span>
-      <button type="button" class="link" id="expBtn">导出</button>
-      <button type="button" class="link" id="impBtn">导入</button>
-      <input type="file" id="impFile" accept=".json,application/json" hidden />
-    </footer>
   </div>
 
   <div class="tip" id="tip" role="tooltip"><b></b><small></small></div>
@@ -258,15 +276,15 @@
 
   /* ===================== 扁平版 · 可配置项（也可用网址参数） =====================
      ?title=阅读            习惯名称（决定数据归属，同名共用一份记录，与卡片版互通）
-     ?accent=%23e07a5f      主色：已打卡格 / 今天标记 / 强调数字（支持 #rgb #rrggbb 或 6 位不带 #）
+     ?accent=%23e07a5f      主色：已打卡格 / 今天标记 / 强调数字
      ?empty=%2313172220     未打卡格颜色（支持 #rgb #rgba #rrggbb #rrggbbaa 或 rgb()/rgba()）
      ?text=%23ffffff        文字颜色
      ?muted=%239aa4b2       次要文字颜色
-     ?radius=3              格子圆角（px，0 = 直角，最大 50）
+     ?radius=4              格子圆角（px，0 = 直角，最大 50；不填则随格子大小自动取值）
      ?range=3|6|12          默认显示几个月
      ?weekStart=sunday      周起始日（默认 monday）
      ?theme=light|dark      强制浅色/深色（默认跟随系统）
-     说明：扁平版没有卡片底色/边框/阴影，背景始终透明，直接叠在宿主页面上。
+     说明：扁平版没有卡片底色/边框/阴影，背景始终透明；格子按嵌入容器的宽和高自动缩放。
      数据只保存在当前浏览器 localStorage，键名 habit-v1:<习惯名哈希>
   ==================================================================== */
   var params = new URLSearchParams(location.search);
@@ -281,7 +299,6 @@
   function hexRgb(hex) {
     return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
   }
-  // 任意 CSS 颜色：支持 #rgb #rgba #rrggbb #rrggbbaa、rgb()/rgba()、不带 # 的十六进制
   function normColor(v) {
     if (v == null) return null;
     var s = String(v).trim();
@@ -313,7 +330,7 @@
   var lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
   var rootStyle = document.documentElement.style;
   rootStyle.setProperty('--accent', ACCENT);
-  rootStyle.setProperty('--accent-soft', 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',.14)');
+  rootStyle.setProperty('--accent-soft', 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',.13)');
   rootStyle.setProperty('--accent-ink', lum > 170 ? '#131722' : '#ffffff');
 
   var cEmpty = normColor(params.get('empty'));
@@ -322,9 +339,10 @@
   if (cText) rootStyle.setProperty('--text', cText);
   var cMuted = normColor(params.get('muted'));
   if (cMuted) rootStyle.setProperty('--muted', cMuted);
+  var customRadius = null;
   var qRadius = params.get('radius');
   if (qRadius != null && /^\d+(\.\d+)?$/.test(qRadius.trim())) {
-    rootStyle.setProperty('--r', Math.max(0, Math.min(50, parseFloat(qRadius))) + 'px');
+    customRadius = Math.max(0, Math.min(50, parseFloat(qRadius)));
   }
 
   /* ---------------- 存储 ---------------- */
@@ -367,11 +385,13 @@
   var qRange = parseInt(params.get('range'), 10);
   if ([3, 6, 12].indexOf(qRange) >= 0) state.range = qRange;
 
+  var wrapEl = document.getElementById('wrap');
   var heatEl = document.getElementById('heat');
   var gridOuter = document.getElementById('gridOuter');
   var gridInner = document.getElementById('gridInner');
   var cellsEl = document.getElementById('cells');
   var mlabelsEl = document.getElementById('mlabels');
+  var labelsEl = document.getElementById('labels');
   var badgeEl = document.getElementById('todayBadge');
   var wdEl = document.getElementById('wd');
   var tabsEl = document.getElementById('tabs');
@@ -470,10 +490,22 @@
     if (!currentRange) return;
     var outerW = gridOuter.clientWidth;
     if (outerW <= 0) return;
+    var vh = window.innerHeight;
+    wrapEl.classList.toggle('compact', vh < 300);
+
     var weeks = currentRange.weeks;
     gap = weeks > 30 ? 2 : (weeks > 18 ? 3 : 5);
-    cellSize = Math.floor((outerW - PADX * 2 - (weeks - 1) * gap) / weeks);
-    if (cellSize > MAX_CELL) cellSize = MAX_CELL;
+
+    // 宽度约束
+    var cellByW = Math.floor((outerW - PADX * 2 - (weeks - 1) * gap) / weeks);
+    // 高度约束：不让整块热力图（含月份标尺）超出嵌入高度
+    var top = gridOuter.getBoundingClientRect().top - wrapEl.getBoundingClientRect().top;
+    var labelsH = labelsEl.offsetHeight + 4;
+    var availH = vh - top - 6 - labelsH;
+    var cellByH = Math.floor((availH - gap * 6) / 7);
+    if (!isFinite(cellByH) || cellByH <= 0) cellByH = MAX_CELL;
+
+    cellSize = Math.min(cellByW, cellByH, MAX_CELL);
     if (cellSize < 9) cellSize = 9;
 
     var gridW = weeks * cellSize + (weeks - 1) * gap;
@@ -484,6 +516,11 @@
     heatEl.style.setProperty('--cell-font', Math.max(9, Math.min(20, Math.round(cellSize * 0.38))) + 'px');
     heatEl.style.setProperty('--ring', (gap >= 4 ? 2 : 1) + 'px');
     heatEl.style.setProperty('--ring-off', (gap >= 4 ? 1 : 0) + 'px');
+    if (customRadius == null) {
+      heatEl.style.setProperty('--r', Math.max(2, Math.min(8, Math.round(cellSize * 0.14))) + 'px');
+    } else {
+      heatEl.style.setProperty('--r', customRadius + 'px');
+    }
     cellsEl.classList.toggle('no-num', cellSize < 16);
 
     var spans = mlabelsEl.children;
@@ -589,7 +626,37 @@
     checkBtn.classList.toggle('done', doneToday);
     checkTxt.textContent = doneToday ? '今日已打卡' : '今天打卡';
 
+    updateHint();
     if (tipCell && tipCell.isConnected && tipEl.classList.contains('show')) showTip(tipCell);
+  }
+
+  /* ---------------- 提示 ---------------- */
+  var HINT_DEFAULT = '悬停看日期，点击格子补卡或取消';
+  var hintTimer = null;
+  var hintShown = null;
+  function updateHint() {
+    if (hintTimer) return;
+    var show = dates.size === 0;
+    if (show !== hintShown) {
+      hintShown = show;
+      hintEl.hidden = !show;
+      hintEl.textContent = show ? HINT_DEFAULT : '';
+      hintEl.style.color = '';
+      layout();
+    }
+  }
+  function flashHint(msg) {
+    hintEl.hidden = false;
+    hintEl.textContent = msg;
+    hintEl.style.color = 'var(--accent)';
+    hintShown = true;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () {
+      hintTimer = null;
+      hintShown = null;
+      hintEl.style.color = '';
+      updateHint();
+    }, 2400);
   }
 
   function syncTabs() {
@@ -648,18 +715,6 @@
   });
 
   /* ---------------- 导出 / 导入 ---------------- */
-  var HINT_DEFAULT = '悬停看日期 · 点击补卡或取消';
-  var hintTimer = null;
-  function flashHint(msg) {
-    hintEl.textContent = msg;
-    hintEl.style.color = 'var(--accent)';
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(function () {
-      hintEl.textContent = HINT_DEFAULT;
-      hintEl.style.color = '';
-    }, 2600);
-  }
-
   document.getElementById('expBtn').addEventListener('click', function () {
     var data = { habit: TITLE, exportedAt: new Date().toISOString(), dates: Array.from(dates).sort() };
     try {
@@ -706,7 +761,7 @@
   window.addEventListener('resize', function () {
     hideTip();
     clearTimeout(rt);
-    rt = setTimeout(layout, 120);
+    rt = setTimeout(function () { layout(); }, 100);
   });
   window.addEventListener('load', function () { layout(); });
 })();
