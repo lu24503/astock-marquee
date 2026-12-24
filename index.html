@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>A股行情走马灯</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --text: #131722;
+    --muted: #787b86;
+    --divider: rgba(19, 23, 34, .10);
+    --badge-bg: #131722;
+    --badge-fg: #ffffff;
+    --up: #f23645;
+    --down: #089981;
+    --up-soft: rgba(242, 54, 69, .12);
+    --down-soft: rgba(8, 153, 129, .12);
+    --bg: #ffffff;
+    --border: rgba(19, 23, 34, .08);
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 6px 18px rgba(16, 24, 40, .07);
+    --num: "Bahnschrift", "DIN Alternate", "Segoe UI", "PingFang SC", sans-serif;
+  }
+  /* 跟随系统深浅色；也可用网址参数 ?theme=light / ?theme=dark 强制指定 */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --text: #e9eef7;
+      --muted: #8b96a8;
+      --divider: rgba(255, 255, 255, .14);
+      --badge-bg: #e9eef7;
+      --badge-fg: #131722;
+      --up: #ff5252;
+      --down: #0ecb81;
+      --up-soft: rgba(255, 82, 82, .16);
+      --down-soft: rgba(14, 203, 129, .16);
+      --bg: #131722;
+      --border: rgba(255, 255, 255, .08);
+      --shadow: 0 6px 20px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --text: #e9eef7;
+    --muted: #8b96a8;
+    --divider: rgba(255, 255, 255, .14);
+    --badge-bg: #e9eef7;
+    --badge-fg: #131722;
+    --up: #ff5252;
+    --down: #0ecb81;
+    --up-soft: rgba(255, 82, 82, .16);
+    --down-soft: rgba(14, 203, 129, .16);
+    --bg: #131722;
+    --border: rgba(255, 255, 255, .08);
+    --shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  }
+  /* ?bg=transparent：去掉自带底色，完全融入宿主页面背景 */
+  :root[data-bg="transparent"] {
+    --bg: transparent;
+    --border: transparent;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "HarmonyOS Sans SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* ===== 走马灯 ===== */
+  /* 自带底色与圆角：嵌入任何应用（无论宿主深浅色）都能看清；
+     高度随 iframe 自适应（max-height:100vh），字体全部用固定 px，不随宿主缩放 */
+  .tape {
+    position: relative; width: 100%; height: 56px; max-height: 100vh;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .marquee {
+    width: 100%; height: 100%; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  }
+  .track { display: flex; align-items: center; height: 100%; width: max-content; will-change: transform; }
+  .group { display: flex; align-items: center; height: 100%; flex-shrink: 0; }
+
+  .item {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 100%; padding: 0 20px; position: relative; white-space: nowrap;
+  }
+  .item::after {
+    content: ""; position: absolute; right: 0; top: 50%;
+    width: 1px; height: 22px; margin-top: -11px;
+    background: var(--divider);
+  }
+  .logo {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; line-height: 1;
+    background: var(--badge-bg); color: var(--badge-fg);
+  }
+  .nm { font-size: 13.5px; font-weight: 600; letter-spacing: .2px; color: var(--text); }
+  .px {
+    font-family: var(--num); font-size: 14px; font-weight: 600;
+    font-variant-numeric: tabular-nums; letter-spacing: .3px; color: var(--text);
+  }
+  .pct {
+    font-family: var(--num); font-size: 13px; font-weight: 600;
+    font-variant-numeric: tabular-nums; letter-spacing: .2px;
+    display: inline-flex; align-items: center; gap: 4px;
+    min-width: 62px; color: var(--muted);
+  }
+  .pct .arrow { font-size: 8px; line-height: 1; display: none; }
+  .item.up .pct { color: var(--up); }
+  .item.down .pct { color: var(--down); }
+  .item.up .pct .arrow,
+  .item.down .pct .arrow { display: inline-block; }
+
+  @keyframes flashUp { 0% { background: var(--up-soft); } 100% { background: transparent; } }
+  @keyframes flashDown { 0% { background: var(--down-soft); } 100% { background: transparent; } }
+  .item.flash-up { animation: flashUp .9s ease-out; }
+  .item.flash-down { animation: flashDown .9s ease-out; }
+
+  /* 加载失败提示（所有行情通道均被拦截时显示） */
+  .tape.is-error .marquee {
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .err-msg {
+    display: block; max-width: calc(100vw - 32px);
+    padding: 0 16px; font-size: 13px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  @media (max-width: 640px) {
+    .item { padding: 0 14px; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+  <div class="tape">
+    <div class="marquee" id="marquee">
+      <div class="track" id="track"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== 可修改配置 =====================
+     自选标的：sh / sz / bj + 6 位代码；也支持 600519、000001.SZ 等写法。
+     也可以不改这里，直接在网址后面加参数，例如：
+       A股走马灯.html?codes=sh600519,sz300750,sh000001&speed=70
+     可选参数：
+       theme=light | dark   强制浅色 / 深色（默认跟随系统）
+       bg=transparent       去掉自带底色（默认自带白底/深底，保证任何宿主下都清晰）
+       source=tencent | eastmoney   指定优先行情源（默认腾讯，失败自动切换东财）
+  ====================================================== */
+  var CONFIG = {
+    codes: [
+      'sh000001', 'sz399001', 'sz399006', 'sh000300', 'sh000688', 'bj899050',
+      'sh600519', 'sz300750', 'sz002594', 'sh601318', 'sh600036', 'sh688981',
+      'sz300059', 'sz000858', 'sh600900', 'sh601899'
+    ],
+    speed: 60,        // 滚动速度 px/s
+    refreshMs: 5000   // 交易时段刷新间隔（毫秒），非交易时段自动放慢
+  };
+  var MAX_CODES = 40;
+  var FADE = 16;      // 与 CSS 两侧渐隐宽度保持一致
+
+  /* ---------------- DOM ---------------- */
+  var marquee = document.getElementById('marquee');
+  var track = document.getElementById('track');
+  var tapeEl = document.querySelector('.tape');
+
+  /* ---------------- 状态 ---------------- */
+  var state = {
+    codes: [],
+    speed: CONFIG.speed,
+    refreshMs: CONFIG.refreshMs,
+    quotes: {},
+    latestTime: '',
+    groups: [],
+    elMap: new Map(),
+    groupWidth: 0,
+    offset: -FADE,
+    paused: false,
+    lastTs: 0,
+    seq: 0,
+    timer: null,
+    sourceIndex: 0,   // 上次成功的行情通道
+    hasData: false,
+    failed: false
+  };
+
+  /* ---------------- 工具函数 ---------------- */
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // 返回“北京时间”对应的 Date（用本地 getter 读取即为北京时间）
+  function bjNow() {
+    var now = new Date();
+    return new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000);
+  }
+
+  // 代码归一化：600519 / sh600519 / 600519.SH / 000001.SZ / 899050
+  function normCode(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return null;
+    var m = s.match(/^(sh|sz|bj)(\d{6})$/);
+    if (m) return m[1] + m[2];
+    m = s.match(/^(\d{6})\.(sh|sz|bj)$/);
+    if (m) return m[2] + m[1];
+    m = s.match(/^(\d{6})$/);
+    if (!m) return null;
+    var d = m[1];
+    if (/^(60|68|90|50|51|52|56|58)/.test(d)) return 'sh' + d;
+    if (/^(00|30|20|15|16|18|12|13)/.test(d)) return 'sz' + d;
+    if (/^(43|83|87|88|89|92)/.test(d)) return 'bj' + d;
+    return null;
+  }
+
+  function marketOpen(bj) {
+    var day = bj.getDay();
+    if (day === 0 || day === 6) return false;
+    var m = bj.getHours() * 60 + bj.getMinutes();
+    return (m >= 9 * 60 + 15 && m < 11 * 60 + 30) || (m >= 13 * 60 && m < 15 * 60);
+  }
+
+  /* ---------------- 行情获取（多通道容错） ----------------
+     依次尝试：腾讯 JSONP → 腾讯 fetch → 东方财富 JSONP → 东方财富 fetch
+     任一成功即用，并记住可用通道；全部失败时在条内给出提示。
+     这样即使宿主应用只放行 script-src 或只放行 connect-src、
+     或某个域名被墙/被拦截，也能自动切到还能用的通道。
+  ------------------------------------------------------ */
+  function jsonpLoad(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('timeout'));
+      }, timeoutMs || 4500);
+      s.charset = 'GBK';
+      s.src = url;
+      s.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        resolve();
+      };
+      s.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('script blocked'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  // 腾讯行情字段（0 起始）：1 名称 2 代码 3 现价 4 昨收 30 时间 31 涨跌 32 涨跌幅%
+  function parseTencent(raw, code) {
+    var f = String(raw).split('~');
+    if (f.length < 35) return null;
+    var name = (f[1] || '').replace(/\s+/g, '');
+    if (!name) return null;
+    var prev = parseFloat(f[4]);
+    var price = parseFloat(f[3]);
+    var chg = parseFloat(f[31]);
+    var pct = parseFloat(f[32]);
+    var time = (f[30] || '').trim();
+    if (!isFinite(price) || price <= 0) { price = prev; chg = 0; pct = 0; }
+    if (!isFinite(chg)) chg = isFinite(prev) ? price - prev : 0;
+    if (!isFinite(pct)) pct = prev > 0 ? (price - prev) / prev * 100 : 0;
+    return { code: code, name: name, price: price, chg: chg, pct: pct, time: time };
+  }
+
+  // 通道 1：腾讯 JSONP（script 标签，不依赖 CORS）
+  function srcTencentJsonp(codes) {
+    return jsonpLoad('https://qt.gtimg.cn/q=' + codes.join(',') + '&_=' + Date.now()).then(function () {
+      var out = {};
+      codes.forEach(function (c) {
+        var raw = window['v_' + c];
+        if (typeof raw === 'string') {
+          var q = parseTencent(raw, c);
+          if (q) out[c] = q;
+        }
+      });
+      if (!Object.keys(out).length) throw new Error('empty');
+      return out;
+    });
+  }
+
+  // 通道 2：腾讯 fetch（接口已开放 CORS；CSP 只放行 connect-src 时仍可用）
+  function srcTencentFetch(codes) {
+    return fetch('https://qt.gtimg.cn/q=' + codes.join(',') + '&_=' + Date.now(), {
+      cache: 'no-store', credentials: 'omit'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      var text = new TextDecoder('gbk').decode(buf);
+      var out = {};
+      var re = /v_([a-z]{2}\d{6})="([^"]*)"/g;
+      var m;
+      while ((m = re.exec(text))) {
+        if (codes.indexOf(m[1]) < 0) continue;
+        var q = parseTencent(m[2], m[1]);
+        if (q) out[m[1]] = q;
+      }
+      if (!Object.keys(out).length) throw new Error('empty');
+      return out;
+    });
+  }
+
+  // 东方财富 secid：沪市 1.xxxxxx，深市 / 北交所 0.xxxxxx
+  function emSecid(code) {
+    return (code.slice(0, 2) === 'sh' ? '1.' : '0.') + code.slice(2);
+  }
+
+  function parseEastmoney(json, codes) {
+    var out = {};
+    var data = json && json.data;
+    var diff = data && data.diff;
+    if (!diff) return out;
+    var byDigits = {};
+    codes.forEach(function (c) { byDigits[c.slice(2)] = c; });
+    var list = Array.isArray(diff) ? diff : Object.keys(diff).map(function (k) { return diff[k]; });
+    list.forEach(function (row) {
+      var code = byDigits[row.f12];
+      if (!code) return;
+      var name = String(row.f14 || '').replace(/\s+/g, '');
+      if (!name) return;
+      var prev = parseFloat(row.f18);
+      var price = parseFloat(row.f2);
+      var pct = parseFloat(row.f3);
+      var chg = parseFloat(row.f4);
+      if (!isFinite(price) || price <= 0) { price = isFinite(prev) ? prev : 0; chg = 0; pct = 0; }
+      if (!isFinite(pct)) pct = prev > 0 ? (price - prev) / prev * 100 : 0;
+      if (!isFinite(chg)) chg = isFinite(prev) ? price - prev : 0;
+      out[code] = { code: code, name: name, price: price, chg: chg, pct: pct, time: '' };
+    });
+    return out;
+  }
+
+  // 通道 3：东方财富 JSONP
+  function srcEastmoneyJsonp(codes) {
+    var cb = '__em_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    var url = 'https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f12,f13,f14,f18&secids=' +
+      codes.map(emSecid).join(',') + '&cb=' + cb + '&_=' + Date.now();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () { finish(new Error('timeout')); }, 4500);
+      function finish(err) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (err) reject(err);
+      }
+      window[cb] = function (json) {
+        var out = {};
+        try { out = parseEastmoney(json, codes); } catch (e) { out = {}; }
+        if (!Object.keys(out).length) { finish(new Error('empty')); return; }
+        finish(null);
+        resolve(out);
+      };
+      s.onerror = function () { finish(new Error('script blocked')); };
+      s.src = url;
+      document.head.appendChild(s);
+    });
+  }
+
+  // 通道 4：东方财富 fetch
+  function srcEastmoneyFetch(codes) {
+    var url = 'https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f12,f13,f14,f18&secids=' +
+      codes.map(emSecid).join(',') + '&_=' + Date.now();
+    return fetch(url, { cache: 'no-store', credentials: 'omit' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (json) {
+      var out = parseEastmoney(json, codes);
+      if (!Object.keys(out).length) throw new Error('empty');
+      return out;
+    });
+  }
+
+  var SOURCES = [srcTencentJsonp, srcTencentFetch, srcEastmoneyJsonp, srcEastmoneyFetch];
+
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); },
+                   function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  // 从上次成功的通道开始轮询，直到某个通道成功
+  function fetchQuotes(codes) {
+    var n = SOURCES.length;
+    var order = [];
+    for (var i = 0; i < n; i++) order.push((state.sourceIndex + i) % n);
+    var idx = 0;
+    function next() {
+      if (idx >= order.length) return Promise.reject(new Error('all sources failed'));
+      var si = order[idx++];
+      return withTimeout(SOURCES[si](codes), 5000).then(function (map) {
+        state.sourceIndex = si;
+        return map;
+      }, function () { return next(); });
+    }
+    return next();
+  }
+
+  /* ---------------- 走马灯 DOM ---------------- */
+  function makeItem() {
+    var el = document.createElement('span');
+    el.className = 'item flat';
+    el.innerHTML = '<span class="logo"></span><span class="nm"></span><span class="px"></span>' +
+                   '<span class="pct"><i class="arrow"></i><span class="val"></span></span>';
+    return el;
+  }
+
+  function makeGroup() {
+    var g = document.createElement('div');
+    g.className = 'group';
+    state.codes.forEach(function (code) {
+      var el = makeItem();
+      el.dataset.code = code;
+      g.appendChild(el);
+      if (!state.elMap.has(code)) state.elMap.set(code, []);
+      state.elMap.get(code).push(el);
+    });
+    state.groups.push(g);
+    return g;
+  }
+
+  function rebuildTrack() {
+    track.innerHTML = '';
+    state.groups = [];
+    state.elMap = new Map();
+    if (!state.codes.length) { state.groupWidth = 0; return; }
+    var g0 = makeGroup();
+    track.appendChild(g0);
+    var w = g0.offsetWidth || 1;
+    var viewW = marquee.clientWidth || 1000;
+    var copies = Math.max(2, Math.ceil(viewW / w) + 1);
+    for (var i = 1; i < copies; i++) {
+      track.appendChild(makeGroup());
+    }
+    state.groupWidth = g0.offsetWidth || 0;
+    if (state.groupWidth > 0) state.offset = state.offset % state.groupWidth;
+    if (state.offset > state.groupWidth - FADE) state.offset -= state.groupWidth;
+    if (state.offset < -FADE) state.offset = -FADE;
+  }
+
+  function paintItem(el, q) {
+    var logo = el.querySelector('.logo');
+    var nm = el.querySelector('.nm');
+    var px = el.querySelector('.px');
+    var arrow = el.querySelector('.arrow');
+    var val = el.querySelector('.val');
+
+    if (!q) {
+      el.className = 'item flat';
+      logo.textContent = '';
+      nm.textContent = '—';
+      px.textContent = '--';
+      arrow.textContent = '';
+      val.textContent = '--';
+      delete el.dataset.px;
+      return;
+    }
+
+    var dir = q.pct > 0 ? 1 : (q.pct < 0 ? -1 : 0);
+    el.className = 'item ' + (dir > 0 ? 'up' : (dir < 0 ? 'down' : 'flat'));
+    logo.textContent = q.name.charAt(0);
+    nm.textContent = q.name;
+    px.textContent = q.price.toFixed(2);
+    arrow.textContent = dir > 0 ? '▲' : (dir < 0 ? '▼' : '');
+    val.textContent = (dir > 0 ? '+' : '') + q.pct.toFixed(2) + '%';
+
+    var prevPx = el.dataset.px;
+    if (prevPx && prevPx !== px.textContent && dir !== 0) {
+      el.classList.remove('flash-up', 'flash-down');
+      void el.offsetWidth; // 触发重排以重启动画
+      el.classList.add(dir > 0 ? 'flash-up' : 'flash-down');
+      setTimeout(function () { el.classList.remove('flash-up', 'flash-down'); }, 950);
+    }
+    el.dataset.px = px.textContent;
+  }
+
+  function paintAll() {
+    state.codes.forEach(function (code) {
+      var q = state.quotes[code] || null;
+      var els = state.elMap.get(code) || [];
+      els.forEach(function (el) { paintItem(el, q); });
+    });
+    state.groupWidth = state.groups[0] ? state.groups[0].offsetWidth : 0;
+  }
+
+  /* ---------------- 滚动循环 ---------------- */
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!state.lastTs) state.lastTs = ts;
+    var dt = Math.min(0.1, (ts - state.lastTs) / 1000);
+    state.lastTs = ts;
+    var w = state.groupWidth;
+    if (!state.paused && w > 0) {
+      state.offset += state.speed * dt;
+      // 回绕点设在 w - FADE，保证首尾画面完全连续
+      if (state.offset >= w - FADE) state.offset -= w;
+    }
+    track.style.transform = 'translate3d(' + (-state.offset).toFixed(2) + 'px,0,0)';
+  }
+
+  /* ---------------- 刷新调度 ---------------- */
+  function applyQuotes(map) {
+    var latest = state.latestTime || '';
+    state.codes.forEach(function (code) {
+      var q = map[code];
+      if (q) {
+        state.quotes[code] = q;
+        state.hasData = true;
+        if (q.time && q.time > latest) latest = q.time;
+      }
+    });
+    state.latestTime = latest;
+    paintAll();
+  }
+
+  // 所有通道都拿不到数据时的提示（避免一排 "--" 像坏了）
+  function showError() {
+    if (state.failed) return;
+    state.failed = true;
+    tapeEl.classList.add('is-error');
+    track.innerHTML = '';
+    state.groups = [];
+    state.elMap = new Map();
+    state.groupWidth = 0;
+    state.offset = 0;
+    track.style.transform = 'translate3d(0,0,0)';
+    var g = document.createElement('div');
+    g.className = 'group';
+    var msg = document.createElement('span');
+    msg.className = 'err-msg';
+    msg.textContent = '行情加载失败：当前页面限制了外部请求，请放行 qt.gtimg.cn 或 push2.eastmoney.com';
+    g.appendChild(msg);
+    track.appendChild(g);
+  }
+
+  function refresh() {
+    if (!state.codes.length) return;
+    var seq = ++state.seq;
+    var codes = state.codes.slice();
+    fetchQuotes(codes).then(function (map) {
+      if (seq !== state.seq) return;
+      if (state.failed) {
+        state.failed = false;
+        tapeEl.classList.remove('is-error');
+        rebuildTrack();
+      }
+      applyQuotes(map);
+      scheduleNext();
+    }).catch(function () {
+      if (seq !== state.seq) return;
+      if (!state.hasData) showError();
+      scheduleNext();
+    });
+  }
+
+  function scheduleNext() {
+    clearTimeout(state.timer);
+    var delay;
+    if (state.failed) delay = 6000;
+    else if (marketOpen(bjNow())) delay = state.refreshMs;
+    else delay = Math.max(state.refreshMs, 60000);
+    state.timer = setTimeout(function () {
+      if (document.hidden) { scheduleNext(); return; }
+      refresh();
+    }, delay);
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  function initCodes() {
+    var params = new URLSearchParams(location.search);
+    var src = CONFIG.codes;
+    if (params.get('codes')) {
+      src = params.get('codes').split(/[\s,，;；、]+/).filter(Boolean);
+    }
+    var valid = [];
+    src.forEach(function (x) {
+      var c = normCode(x);
+      if (c && valid.indexOf(c) < 0) valid.push(c);
+    });
+    if (valid.length) state.codes = valid.slice(0, MAX_CODES);
+
+    var sp = parseInt(params.get('speed'), 10);
+    if (sp >= 10 && sp <= 200) state.speed = sp;
+
+    var theme = params.get('theme');
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    if (params.get('bg') === 'transparent') {
+      document.documentElement.setAttribute('data-bg', 'transparent');
+    }
+    if (params.get('source') === 'eastmoney') state.sourceIndex = 2;
+    else if (params.get('source') === 'tencent') state.sourceIndex = 0;
+  }
+
+  initCodes();
+  rebuildTrack();
+  paintAll();
+
+  marquee.addEventListener('mouseenter', function () { state.paused = true; });
+  marquee.addEventListener('mouseleave', function () { state.paused = false; });
+  marquee.addEventListener('touchstart', function () { state.paused = true; }, { passive: true });
+  marquee.addEventListener('touchend', function () {
+    setTimeout(function () { state.paused = false; }, 1500);
+  }, { passive: true });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refresh();
+  });
+
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      rebuildTrack();
+      paintAll();
+    }, 180);
+  });
+
+  requestAnimationFrame(loop);
+  refresh();
+})();
+</script>
+</body>
+</html>
